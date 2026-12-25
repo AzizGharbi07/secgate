@@ -80,10 +80,7 @@ func IsPlaceholder(val string) bool {
 			return true
 		}
 	}
-	if isRepeatedChar(lower) {
-		return true
-	}
-	return false
+	return isRepeatedChar(lower)
 }
 
 func isRepeatedChar(s string) bool {
