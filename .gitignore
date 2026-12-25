@@ -1,0 +1,25 @@
+# Binaries & build output
+/secgate
+/secgate.exe
+/demo-vuln-api
+/demo-vuln-api.exe
+bin/
+dist/
+
+# Test, coverage & reports
+coverage.out
+coverage.html
+*.db
+*.db-shm
+*.db-wal
+secgate.sarif
+secgate.html
+secgate.json
+reports/
+
+# Environment & local files
+.env
+.env.local
+.DS_Store
+Thumbs.db
+*.log
