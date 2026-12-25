@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: secgate
+    static_configs:
+      - targets: ["secgate-dashboard:8090"]
