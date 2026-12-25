@@ -128,17 +128,17 @@ Run automatically on every PR in GitHub Actions against a curated 35-rule labele
 
 ### Concurrency & SARIF Serialization Benchmarks (`internal/bench`)
 
-Measured on a 200-file synthetic polyglot repository (`~7.5 KiB`/file, `13th Gen Intel Core i5-13420H`, Windows `amd64`, Go `1.26.4` targeting `go 1.24`):
+Measured on a 200-file synthetic polyglot repository (`~7.5 KiB`/file) in **GitHub Actions CI (`ubuntu-latest`, 4-vCPU Intel Xeon 6973P-C)** and locally (**Windows `amd64`, 12-thread Intel Core i5-13420H**):
 
-| Benchmark | Throughput | Latency / op | B/op |
+| Benchmark | CI Throughput (`ubuntu-latest`) | CI Latency | Local Throughput (Windows) |
 | --- | --- | --- | --- |
-| `BenchmarkWorkerPoolScaling/workers=1` | `121.4 files/s` (`0.92 MB/s`) | `1,647 ms` | `6.31 MB` |
-| `BenchmarkWorkerPoolScaling/workers=2` | `452.8 files/s` (`3.50 MB/s`) | `435 ms` | `7.60 MB` |
-| `BenchmarkWorkerPoolScaling/workers=4` | `705.9 files/s` (`5.26 MB/s`) | `289 ms` | `11.77 MB` |
-| **`BenchmarkWorkerPoolScaling/workers=8`** | **`1,038 files/s` (`7.96 MB/s`)** | **`191 ms`** | `10.30 MB` |
-| **`BenchmarkSARIFRender` (200 findings)** | **`192.84 MB/s`** | **`0.66 ms`** | `0.47 MB` |
+| `BenchmarkWorkerPoolScaling/workers=1` | `258.9 files/s` (`1.97 MB/s`) | `773 ms` | `121.4 files/s` (`0.92 MB/s`) |
+| `BenchmarkWorkerPoolScaling/workers=2` | `494.7 files/s` (`3.77 MB/s`) | `403 ms` | `452.8 files/s` (`3.50 MB/s`) |
+| `BenchmarkWorkerPoolScaling/workers=4` | `589.3 files/s` (`4.47 MB/s`) | `340 ms` | `705.9 files/s` (`5.26 MB/s`) |
+| **`BenchmarkWorkerPoolScaling/workers=8`** | **`591.7 files/s` (`4.52 MB/s`)** | **`337 ms`** | **`1,038 files/s` (`7.96 MB/s`)** |
+| **`BenchmarkSARIFRender` (200 findings)** | **`217.07 MB/s`** | **`0.58 ms`** | **`192.84 MB/s` (`0.66 ms`)** |
 
-*(CI also executes `go test -bench=. -benchmem -benchtime=500ms -run='^$' ./internal/bench/...` on `ubuntu-latest` on every PR.)*
+*(`secgate eval` completed in `15 ms` in CI run [`51781130638`](https://github.com/AzizGharbi07/secgate/actions/runs/51781130638) with `TP=35, FP=0, FN=0, TN=9, raw_secret_leaks=0`.)*
 
 ---
 

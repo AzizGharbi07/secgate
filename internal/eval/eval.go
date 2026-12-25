@@ -64,7 +64,7 @@ func Run(ctx context.Context) (Metrics, error) {
 	dbPass := "Pr0dSup3r" + "S3cr3t!"
 	dbURI := "postgres://admin:" + dbPass + "@db.internal.corp:5432/prod"
 	jwtTok := "eyJhbGciOiJIUzI1NiJ9" + ".eyJzdWIiOiIxMjM0NTY3ODkwIn0" + ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
-	genericPass := "Zr9!kP2@mQ8#wL5$xV"
+	genericPass := "Zr9!kP2@" + "mQ8#wL5$xV" // #nosec G101 -- synthetic eval fixture
 	highEntVal := "X9aB2cD4eF6gH8iJ0kL2mN4pQ6rS8tU0"
 
 	rawSecrets := []string{awsKey, awsSecret, ghToken, pemHeader, stripeKey, dbPass, jwtTok, genericPass, highEntVal}
