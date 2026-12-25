@@ -25,6 +25,12 @@ jobs:
       - name: Test with race detector
         run: go test -race -coverprofile=coverage.out ./...
 
+      - name: Run automated accuracy & zero-leakage eval gate
+        run: go run ./cmd/secgate eval --min-precision 0.95 --min-recall 0.95 --max-fp-rate 0.05
+
+      - name: Run worker-pool & SARIF benchmarks
+        run: go test -bench=. -benchmem -benchtime=500ms -run='^$' ./internal/bench/...
+
       - name: Lint with golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
