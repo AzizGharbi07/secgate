@@ -1,0 +1,21 @@
+scanners:
+  - secrets
+  - container
+
+fail_on: high
+
+exclude_paths:
+  - testdata/**
+  - examples/vulnerable-sample/**
+  - "**/testdata/**"
+
+allow_rules: []
+
+max_file_bytes: 2097152
+workers: 0
+entropy_threshold: 4.5
+
+openapi:
+  allow_hosts: []
+  rate_limit_burst: 12
+  request_timeout_seconds: 5
