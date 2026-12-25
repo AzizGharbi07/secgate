@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"path/filepath"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -145,8 +145,9 @@ type Finding struct {
 }
 
 // NormalizePath converts OS separators to forward slashes and cleans relative paths.
-func NormalizePath(path string) string {
-	clean := filepath.ToSlash(filepath.Clean(strings.TrimSpace(path)))
+func NormalizePath(p string) string {
+	slash := strings.ReplaceAll(strings.TrimSpace(p), "\\", "/")
+	clean := path.Clean(slash)
 	clean = strings.TrimPrefix(clean, "./")
 	if clean == "" {
 		return "."
