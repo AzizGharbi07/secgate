@@ -38,8 +38,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "serve":
 		return runServe(args[1:], stdout, stderr)
 	case "eval":
-		_, _ = fmt.Fprintln(stderr, "eval command will be enabled in milestone M5")
-		return ExitError
+		return runEval(args[1:], stdout, stderr)
 	case "help", "--help", "-h":
 		printUsage(stdout)
 		return ExitOK
