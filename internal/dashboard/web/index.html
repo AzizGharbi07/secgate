@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>secgate — Security Gate Dashboard</title>
+<style>
+  :root {
+    --bg:#0b0f14; --surface:#121821; --surface2:#171f2b; --border:#273244;
+    --text:#e6edf3; --muted:#8b9bb4; --accent:#58a6ff;
+    --crit:#f85149; --high:#fb8500; --med:#d29922; --low:#58a6ff; --ok:#3fb950;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+  header h1 { margin:0; font-size:1.15rem; display:flex; align-items:center; gap:10px; }
+  .pill { font-size:0.72rem; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
+  nav { display:flex; gap:8px; }
+  nav button { background:transparent; border:1px solid var(--border); color:var(--muted); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:0.85rem; }
+  nav button.active { background:var(--surface2); color:var(--text); border-color:var(--accent); }
+  main { max-width:1320px; margin:0 auto; padding:20px 24px; }
+  .layout { display:grid; grid-template-columns:300px 1fr; gap:18px; }
+  @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .panel h2 { margin:0 0 12px; font-size:0.9rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .scan-item { padding:10px 12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; cursor:pointer; background:var(--surface2); }
+  .scan-item.active { border-color:var(--accent); }
+  .scan-item .top { display:flex; justify-content:space-between; font-size:0.82rem; font-weight:600; }
+  .scan-item .sub { font-size:0.75rem; color:var(--muted); margin-top:4px; word-break:break-all; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin-bottom:16px; }
+  .kpi { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px; }
+  .kpi .lbl { font-size:0.72rem; color:var(--muted); text-transform:uppercase; }
+  .kpi .num { font-size:1.5rem; font-weight:700; margin-top:4px; }
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  input, select { background:var(--surface2); border:1px solid var(--border); color:var(--text); padding:7px 10px; border-radius:6px; font-size:0.85rem; }
+  a.btn { color:var(--accent); text-decoration:none; border:1px solid var(--border); padding:6px 10px; border-radius:6px; font-size:0.82rem; margin-left:auto; }
+  table { width:100%; border-collapse:collapse; font-size:0.84rem; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-size:0.74rem; text-transform:uppercase; }
+  code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:0.8rem; color:#c9d1d9; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.72rem; font-weight:600; color:#fff; }
+  .sev-CRITICAL { background:var(--crit); }
+  .sev-HIGH { background:var(--high); }
+  .sev-MEDIUM { background:var(--med); color:#111; }
+  .sev-LOW { background:var(--low); color:#111; }
+  .sev-INFO { background:#6e7681; }
+  .pass { color:var(--ok); }
+  .fail { color:var(--crit); }
+  .rem { color:var(--muted); font-size:0.78rem; margin-top:3px; }
+  .hidden { display:none; }
+  .chart { width:100%; height:90px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; margin-bottom:14px; padding:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>secgate <span class="pill">Read-Only SQLite</span></h1>
+  <nav>
+    <button id="tab-scans" class="active">Scans &amp; Findings</button>
+    <button id="tab-rules">Rule Catalog</button>
+    <a class="btn" href="/metrics" target="_blank" rel="noopener">Prometheus /metrics</a>
+  </nav>
+</header>
+<main>
+  <section id="view-scans" class="layout">
+    <aside class="panel">
+      <h2>Scan History</h2>
+      <div id="scan-list"><div class="rem">Loading scans...</div></div>
+    </aside>
+    <section class="panel">
+      <div id="scan-detail-empty" class="rem">Select a scan to inspect findings.</div>
+      <div id="scan-detail" class="hidden">
+        <div class="controls" style="margin-bottom:10px;">
+          <h2 id="detail-title" style="margin:0;">Scan</h2>
+          <a id="sarif-link" class="btn" href="#" download>Download SARIF 2.1.0</a>
+        </div>
+        <svg id="sev-chart" class="chart" viewBox="0 0 400 70" preserveAspectRatio="none"></svg>
+        <div class="kpis" id="kpis"></div>
+        <div class="controls">
+          <input id="filter-q" placeholder="Search path, rule, message...">
+          <select id="filter-sev">
+            <option value="">All severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+            <option value="INFO">INFO</option>
+          </select>
+          <select id="filter-sc">
+            <option value="">All scanners</option>
+            <option value="secrets">secrets</option>
+            <option value="container">container</option>
+            <option value="openapi">openapi</option>
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>Severity</th><th>Rule</th><th>Scanner</th><th>Location</th><th>Details &amp; Remediation</th></tr></thead>
+          <tbody id="findings-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section id="view-rules" class="panel hidden">
+    <h2>Built-In Security Rules</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Scanner</th><th>Severity</th><th>Ref</th><th>Name &amp; Remediation</th></tr></thead>
+      <tbody id="rules-body"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+let currentScanId = null;
+
+function el(tag, attrs, text) {
+  const n = document.createElement(tag);
+  if (attrs) Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+  if (text !== undefined) n.textContent = String(text);
+  return n;
+}
+
+async function loadScans() {
+  const res = await fetch('/api/v1/scans');
+  const scans = await res.json();
+  const list = document.getElementById('scan-list');
+  list.replaceChildren();
+  if (!scans || scans.length === 0) {
+    list.appendChild(el('div', { class: 'rem' }, 'No scans persisted yet.'));
+    return;
+  }
+  scans.forEach((s, idx) => {
+    const item = el('div', { class: 'scan-item' + (s.id === currentScanId || (!currentScanId && idx === 0) ? ' active' : '') });
+    const top = el('div', { class: 'top' });
+    top.appendChild(el('span', null, s.total_count + ' findings'));
+    top.appendChild(el('span', { class: s.gate_passed ? 'pass' : 'fail' }, s.gate_passed ? 'PASS' : 'BLOCKED'));
+    item.appendChild(top);
+    item.appendChild(el('div', { class: 'sub' }, s.target));
+    item.appendChild(el('div', { class: 'sub' }, s.started_at + ' · ' + s.duration_ms + ' ms'));
+    item.onclick = () => selectScan(s);
+    list.appendChild(item);
+  });
+  if (!currentScanId) selectScan(scans[0]);
+}
+
+function renderChart(scan) {
+  const svg = document.getElementById('sev-chart');
+  svg.replaceChildren();
+  const vals = [
+    ['CRIT', scan.critical, '#f85149'],
+    ['HIGH', scan.high, '#fb8500'],
+    ['MED', scan.medium, '#d29922'],
+    ['LOW', scan.low, '#58a6ff'],
+    ['INFO', scan.info, '#6e7681'],
+  ];
+  const max = Math.max(1, ...vals.map(v => v[1]));
+  vals.forEach(([label, v, color], i) => {
+    const x = 18 + i * 76;
+    const h = Math.round((v / max) * 42);
+    const ns = 'http://www.w3.org/2000/svg';
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', 50 - h);
+    rect.setAttribute('width', 44);
+    rect.setAttribute('height', Math.max(2, h));
+    rect.setAttribute('rx', 4);
+    rect.setAttribute('fill', color);
+    svg.appendChild(rect);
+    const txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', x + 22);
+    txt.setAttribute('y', 65);
+    txt.setAttribute('fill', '#8b9bb4');
+    txt.setAttribute('font-size', '9');
+    txt.setAttribute('text-anchor', 'middle');
+    txt.textContent = label + ' (' + v + ')';
+    svg.appendChild(txt);
+  });
+}
+
+async function selectScan(scan) {
+  currentScanId = scan.id;
+  document.getElementById('scan-detail-empty').classList.add('hidden');
+  document.getElementById('scan-detail').classList.remove('hidden');
+  document.getElementById('detail-title').textContent = scan.id + ' — ' + scan.target;
+  document.getElementById('sarif-link').href = '/api/v1/scans/' + encodeURIComponent(scan.id) + '/sarif';
+
+  const kpis = document.getElementById('kpis');
+  kpis.replaceChildren();
+  [
+    ['Total', scan.total_count, '#e6edf3'],
+    ['Critical', scan.critical, '#f85149'],
+    ['High', scan.high, '#fb8500'],
+    ['Medium', scan.medium, '#d29922'],
+    ['Low', scan.low, '#58a6ff'],
+    ['Files', scan.files_scanned, '#8b9bb4'],
+  ].forEach(([lbl, num, color]) => {
+    const k = el('div', { class: 'kpi' });
+    k.appendChild(el('div', { class: 'lbl' }, lbl));
+    const n = el('div', { class: 'num' }, num);
+    n.style.color = color;
+    k.appendChild(n);
+    kpis.appendChild(k);
+  });
+  renderChart(scan);
+  await loadFindings();
+}
+
+async function loadFindings() {
+  if (!currentScanId) return;
+  const params = new URLSearchParams();
+  const sev = document.getElementById('filter-sev').value;
+  const sc = document.getElementById('filter-sc').value;
+  const q = document.getElementById('filter-q').value;
+  if (sev) params.set('severity', sev);
+  if (sc) params.set('scanner', sc);
+  if (q) params.set('q', q);
+
+  const res = await fetch('/api/v1/scans/' + encodeURIComponent(currentScanId) + '/findings?' + params.toString());
+  const findings = await res.json();
+  const body = document.getElementById('findings-body');
+  body.replaceChildren();
+  if (!findings || findings.length === 0) {
+    const tr = el('tr');
+    const td = el('td', { colspan: '5', class: 'rem' }, 'No findings match the current filter.');
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+  findings.forEach(f => {
+    const tr = el('tr');
+    const tdSev = el('td');
+    tdSev.appendChild(el('span', { class: 'badge sev-' + f.severity }, f.severity));
+    tr.appendChild(tdSev);
+    const tdRule = el('td');
+    tdRule.appendChild(el('code', null, f.rule_id));
+    if (f.owasp || f.cwe) tdRule.appendChild(el('div', { class: 'rem' }, f.owasp || f.cwe));
+    tr.appendChild(tdRule);
+    tr.appendChild(el('td', null, f.scanner));
+    const tdLoc = el('td');
+    tdLoc.appendChild(el('code', null, f.file_path + ':' + f.start_line));
+    tr.appendChild(tdLoc);
+    const tdMsg = el('td');
+    tdMsg.appendChild(el('div', null, f.title + ' — ' + f.message));
+    if (f.snippet) {
+      const snipDiv = el('div');
+      snipDiv.appendChild(el('code', null, f.snippet));
+      tdMsg.appendChild(snipDiv);
+    }
+    if (f.remediation) tdMsg.appendChild(el('div', { class: 'rem' }, f.remediation));
+    tr.appendChild(tdMsg);
+    body.appendChild(tr);
+  });
+}
+
+async function loadRules() {
+  const res = await fetch('/api/v1/rules');
+  const rules = await res.json();
+  const body = document.getElementById('rules-body');
+  body.replaceChildren();
+  rules.forEach(r => {
+    const tr = el('tr');
+    const tdId = el('td');
+    tdId.appendChild(el('code', null, r.id));
+    tr.appendChild(tdId);
+    tr.appendChild(el('td', null, r.scanner));
+    const tdSev = el('td');
+    tdSev.appendChild(el('span', { class: 'badge sev-' + r.severity }, r.severity));
+    tr.appendChild(tdSev);
+    tr.appendChild(el('td', null, r.owasp || r.cwe || ''));
+    const tdDesc = el('td');
+    tdDesc.appendChild(el('div', null, r.name + ' — ' + r.description));
+    tdDesc.appendChild(el('div', { class: 'rem' }, r.remediation));
+    tr.appendChild(tdDesc);
+    body.appendChild(tr);
+  });
+}
+
+document.getElementById('tab-scans').onclick = () => {
+  document.getElementById('tab-scans').classList.add('active');
+  document.getElementById('tab-rules').classList.remove('active');
+  document.getElementById('view-scans').classList.remove('hidden');
+  document.getElementById('view-rules').classList.add('hidden');
+};
+document.getElementById('tab-rules').onclick = () => {
+  document.getElementById('tab-rules').classList.add('active');
+  document.getElementById('tab-scans').classList.remove('active');
+  document.getElementById('view-rules').classList.remove('hidden');
+  document.getElementById('view-scans').classList.add('hidden');
+};
+document.getElementById('filter-q').oninput = loadFindings;
+document.getElementById('filter-sev').onchange = loadFindings;
+document.getElementById('filter-sc').onchange = loadFindings;
+
+loadScans();
+loadRules();
+</script>
+</body>
+</html>
