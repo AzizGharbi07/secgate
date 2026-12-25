@@ -1,0 +1,94 @@
+services:
+  demo-vuln-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo-api
+    environment:
+      DEMO_API_ADDR: ":8088"
+    ports:
+      - "127.0.0.1:8088:8088"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  secgate-scanner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - demo-vuln-api
+    command:
+      - scan
+      - --scanners
+      - secrets,container,openapi
+      - --target
+      - http://demo-vuln-api:8088
+      - --fail-on
+      - none
+      - --db
+      - /data/secgate.db
+      - --sarif
+      - /reports/secgate.sarif
+      - --html
+      - /reports/secgate.html
+      - /workspace/examples/vulnerable-sample
+    volumes:
+      - ./examples:/workspace/examples:ro
+      - secgate_data:/data
+      - secgate_reports:/reports
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  secgate-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      secgate-scanner:
+        condition: service_completed_successfully
+    command:
+      - serve
+      - --db
+      - /data/secgate.db
+      - --addr
+      - ":8090"
+      - --log-format
+      - json
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - secgate_data:/data:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.2.1
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./docker/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.5.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-local}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./docker/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  secgate_data:
+  secgate_reports:

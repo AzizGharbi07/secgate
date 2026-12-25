@@ -29,3 +29,37 @@ jobs:
         uses: golangci/golangci-lint-action@v7
         with:
           version: v2.1.6
+
+  docker-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose syntax
+        run: |
+          docker compose config --quiet
+          docker compose --profile observability config --quiet
+
+      - name: Build hardened distroless images
+        run: |
+          docker build -t secgate:ci -f Dockerfile .
+          docker build -t secgate-demo-api:ci -f Dockerfile.demo-api .
+
+  self-security-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run secgate against itself
+        uses: ./
+        with:
+          path: "."
+          scanners: "secrets,container"
+          fail-on: "high"
+          upload-sarif: "true"
+          sarif-category: "secgate-self"

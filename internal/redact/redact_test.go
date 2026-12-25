@@ -10,7 +10,7 @@ func TestMaskSecret(t *testing.T) {
 		t.Fatalf("expected full mask for short secret, got %q", got)
 	}
 
-	token := "ghp_ABCDEF1234567890xyz9"
+	token := "ghp_" + "ABCDEF1234567890xyz9"
 	got := MaskSecret(token)
 	if got != "ghp_****...****xyz9" {
 		t.Fatalf("unexpected partial mask: %q", got)

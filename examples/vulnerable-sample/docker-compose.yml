@@ -1,0 +1,10 @@
+# Intentionally insecure sample Compose file for local `docker compose up` demo.
+services:
+  legacy-app:
+    image: nginx:latest
+    privileged: true
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "5432:5432"

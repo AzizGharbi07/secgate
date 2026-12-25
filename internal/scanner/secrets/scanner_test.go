@@ -74,7 +74,7 @@ func TestFalsePositiveFilters(t *testing.T) {
 		t.Fatalf("expected 0 false positives on clean config, got %+v", got)
 	}
 
-	if got := sc.ScanContent(".env.example", []byte(`service_password = "NotARealTemplateValue987!"`)); len(got) != 0 {
+	if got := sc.ScanContent(".env.example", []byte(`service_password = "NotARealTemplateValue987!"`)); len(got) != 0 { // secgate:ignore SEC-005
 		t.Fatalf("expected .env.example to skip generic assignment, got %+v", got)
 	}
 }

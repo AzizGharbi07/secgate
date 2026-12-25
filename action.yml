@@ -1,0 +1,136 @@
+name: "secgate Security Gate"
+description: "Fast Go scanner for leaked secrets, Dockerfile/Compose misconfigurations, and OWASP API Top 10 checks with native SARIF 2.1.0 output."
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "Repository directory to scan"
+    required: false
+    default: "."
+  scanners:
+    description: "Comma-separated scanners: secrets,container,openapi"
+    required: false
+    default: "secrets,container"
+  spec:
+    description: "Optional local OpenAPI JSON/YAML spec path"
+    required: false
+    default: ""
+  target:
+    description: "Optional live API base URL for dynamic OWASP checks"
+    required: false
+    default: ""
+  allow-host:
+    description: "Optional hostname allowlisted for dynamic OpenAPI probing"
+    required: false
+    default: ""
+  fail-on:
+    description: "Minimum severity to fail the gate (critical, high, medium, low, info, none)"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Output path for SARIF 2.1.0 report"
+    required: false
+    default: "secgate.sarif"
+  html-file:
+    description: "Optional output path for self-contained HTML report"
+    required: false
+    default: ""
+  config:
+    description: "Optional path to .secgate.yml"
+    required: false
+    default: ""
+  upload-sarif:
+    description: "Upload SARIF report to GitHub Security tab via codeql-action/upload-sarif"
+    required: false
+    default: "false"
+  sarif-category:
+    description: "Category label for uploaded SARIF results"
+    required: false
+    default: "secgate"
+
+outputs:
+  findings-count:
+    description: "Total findings reported"
+    value: ${{ steps.run-scan.outputs.findings-count }}
+  critical-count:
+    description: "Number of CRITICAL findings"
+    value: ${{ steps.run-scan.outputs.critical-count }}
+  high-count:
+    description: "Number of HIGH findings"
+    value: ${{ steps.run-scan.outputs.high-count }}
+  sarif-path:
+    description: "Path to generated SARIF 2.1.0 report"
+    value: ${{ steps.run-scan.outputs.sarif-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go 1.24 for secgate
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.24"
+        cache: false
+
+    - name: Build secgate binary
+      shell: bash
+      run: |
+        set -euo pipefail
+        (cd "${{ github.action_path }}" && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/secgate" ./cmd/secgate)
+
+    - name: Run secgate scan
+      id: run-scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_SCANNERS: ${{ inputs.scanners }}
+        INPUT_SPEC: ${{ inputs.spec }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_ALLOW_HOST: ${{ inputs.allow-host }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_HTML_FILE: ${{ inputs.html-file }}
+        INPUT_CONFIG: ${{ inputs.config }}
+      run: |
+        set +e
+        JSON_OUT="$RUNNER_TEMP/secgate-report.json"
+        ARGS=(scan --scanners "$INPUT_SCANNERS" --fail-on "$INPUT_FAIL_ON" --sarif "$INPUT_SARIF_FILE" --json "$JSON_OUT")
+        [ -n "$INPUT_SPEC" ] && ARGS+=(--spec "$INPUT_SPEC")
+        [ -n "$INPUT_TARGET" ] && ARGS+=(--target "$INPUT_TARGET")
+        [ -n "$INPUT_ALLOW_HOST" ] && ARGS+=(--allow-host "$INPUT_ALLOW_HOST")
+        [ -n "$INPUT_HTML_FILE" ] && ARGS+=(--html "$INPUT_HTML_FILE")
+        [ -n "$INPUT_CONFIG" ] && ARGS+=(--config "$INPUT_CONFIG")
+        ARGS+=("$INPUT_PATH")
+
+        "$RUNNER_TEMP/secgate" "${ARGS[@]}"
+        RC=$?
+
+        echo "exit-code=$RC" >> "$GITHUB_OUTPUT"
+        echo "sarif-path=$INPUT_SARIF_FILE" >> "$GITHUB_OUTPUT"
+        if [ -f "$JSON_OUT" ]; then
+          TOTAL=$(jq -r '.summary.total // 0' "$JSON_OUT")
+          CRIT=$(jq -r '.summary.by_severity.CRITICAL // 0' "$JSON_OUT")
+          HIGH=$(jq -r '.summary.by_severity.HIGH // 0' "$JSON_OUT")
+          echo "findings-count=$TOTAL" >> "$GITHUB_OUTPUT"
+          echo "critical-count=$CRIT" >> "$GITHUB_OUTPUT"
+          echo "high-count=$HIGH" >> "$GITHUB_OUTPUT"
+        fi
+        exit 0
+
+    - name: Upload SARIF to GitHub Security tab
+      if: always() && inputs.upload-sarif == 'true' && hashFiles(inputs.sarif-file) != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: ${{ inputs.sarif-category }}
+
+    - name: Enforce secgate exit status
+      if: always()
+      shell: bash
+      run: |
+        RC="${{ steps.run-scan.outputs.exit-code }}"
+        if [ "${RC:-1}" -ne 0 ]; then
+          echo "::error::secgate failed with exit code ${RC:-1}"
+          exit "${RC:-1}"
+        fi

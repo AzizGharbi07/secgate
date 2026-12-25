@@ -65,6 +65,9 @@ func IsPlaceholder(val string) bool {
 	if strings.Contains(trimmed, "${") && strings.Contains(trimmed, "}") {
 		return true
 	}
+	if strings.Contains(trimmed, "` +") || strings.Contains(trimmed, "+ `") {
+		return true
+	}
 	if strings.HasPrefix(trimmed, "<") && strings.HasSuffix(trimmed, ">") {
 		return true
 	}

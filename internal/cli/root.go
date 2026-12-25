@@ -36,8 +36,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "scan":
 		return runScan(args[1:], stdout, stderr)
 	case "serve":
-		_, _ = fmt.Fprintln(stderr, "serve command will be enabled in milestone M4")
-		return ExitError
+		return runServe(args[1:], stdout, stderr)
 	case "eval":
 		_, _ = fmt.Fprintln(stderr, "eval command will be enabled in milestone M5")
 		return ExitError
