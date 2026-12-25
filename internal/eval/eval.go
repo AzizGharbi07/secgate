@@ -93,7 +93,7 @@ func Run(ctx context.Context) (Metrics, error) {
 		{"uuid_token", `uuid_token = "550e8400-e29b-41d4-a716-446655440000"`},
 		{"hex_sha", `sha_key = "a3f5c8e9d1b2048f6e7d8c9b0a1f2e3d4c5b6a79"`},
 		{"localhost_dev_uri", `DATABASE_URL=postgresql://smard_app:smard_dev_password@localhost:5432/smard_elt`},
-		{"env_example", `service_password = "NotARealTemplateValue987!"`},
+		{"env_example", `service_password = "NotARealTemplateValue987!"`}, // secgate:ignore SEC-005
 	}
 	for _, neg := range secretNegatives {
 		path := "clean.env"
